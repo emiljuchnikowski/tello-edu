@@ -1,0 +1,48 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="dark">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/fly"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Ustawienia / Logi</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <h3 class="section-title">Eksport bazy</h3>
+  <ion-button expand="block" (click)="exportDb()" [disabled]="exportBusy">
+    Eksportuj JSON
+  </ion-button>
+
+  <h3 class="section-title">Ostatnie przebiegi misji</h3>
+  <ion-list *ngIf="runs.length > 0; else noRuns">
+    <ion-item button *ngFor="let r of runs" (click)="selectRun(r.run.id)" [class.selected]="r.run.id === selectedRunId">
+      <ion-label>
+        <h2>{{ r.missionName }}</h2>
+        <p>
+          {{ r.run.startedAt | date:'short' }} ·
+          <ion-badge [color]="outcomeColor(r.run.outcome)">{{ r.run.outcome ?? 'running' }}</ion-badge>
+          <span *ngIf="r.run.endedAt"> · {{ ((r.run.endedAt - r.run.startedAt) / 1000).toFixed(1) }}s</span>
+        </p>
+        <p *ngIf="r.run.errorMsg" class="err">{{ r.run.errorMsg }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+  <ng-template #noRuns>
+    <p class="muted">Brak zapisanych przebiegów.</p>
+  </ng-template>
+
+  <ng-container *ngIf="selectedRunId && selectedTelemetry.length > 0">
+    <h3 class="section-title">Telemetria — przebieg #{{ selectedRunId }}</h3>
+    <div class="chart-card">
+      <p class="legend"><span class="dot bat"></span>Bateria (%)</p>
+      <svg [attr.viewBox]="'0 0 ' + chartWidth + ' ' + chartHeight" class="chart">
+        <path [attr.d]="batteryPath" stroke="#5af48a" fill="none" stroke-width="1.5"></path>
+      </svg>
+      <p class="legend"><span class="dot alt"></span>Wysokość (cm)</p>
+      <svg [attr.viewBox]="'0 0 ' + chartWidth + ' ' + chartHeight" class="chart">
+        <path [attr.d]="altitudePath" stroke="#5ab1f4" fill="none" stroke-width="1.5"></path>
+      </svg>
+      <p class="muted small">{{ selectedTelemetry.length }} próbek</p>
+    </div>
+  </ng-container>
+</ion-content>

@@ -1,0 +1,33 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="dark">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/fly"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Misje</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="newMission()">
+        <ion-icon slot="icon-only" name="add"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="empty" *ngIf="!loading && missions.length === 0">
+    <p>Brak zapisanych misji.</p>
+    <ion-button (click)="newMission()">Utwórz pierwszą</ion-button>
+  </div>
+
+  <ion-list *ngIf="missions.length > 0">
+    <ion-item button *ngFor="let m of missions" (click)="edit(m)">
+      <ion-label>
+        <h2>{{ m.name }}</h2>
+        <p>{{ m.steps.length }} kroków · ostatnio {{ m.updatedAt | date:'short' }}</p>
+        <p *ngIf="m.description">{{ m.description }}</p>
+      </ion-label>
+      <ion-button slot="end" fill="clear" color="danger" (click)="remove(m, $event)">
+        <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+      </ion-button>
+    </ion-item>
+  </ion-list>
+</ion-content>

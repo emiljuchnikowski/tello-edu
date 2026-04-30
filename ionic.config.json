@@ -1,0 +1,7 @@
+{
+  "name": "tello-edu",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular"
+}

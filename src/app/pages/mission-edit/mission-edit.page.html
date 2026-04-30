@@ -1,0 +1,101 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="dark">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/missions"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ mission.id ? 'Edytuj misję' : 'Nowa misja' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="save()" [disabled]="saving">Zapisz</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list>
+    <ion-item>
+      <ion-label position="stacked">Nazwa</ion-label>
+      <ion-input [(ngModel)]="mission.name" placeholder="np. Skan pokoju"></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Opis</ion-label>
+      <ion-textarea [(ngModel)]="mission.description" rows="2"></ion-textarea>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Tagi (oddziel przecinkami)</ion-label>
+      <ion-input [(ngModel)]="tagsText" placeholder="indoor, scan"></ion-input>
+    </ion-item>
+  </ion-list>
+
+  <h3 class="section-title">Kroki misji</h3>
+
+  <ion-reorder-group [disabled]="false" (ionItemReorder)="reorder($any($event))">
+    <ion-item-sliding *ngFor="let step of mission.steps; let i = index">
+      <ion-item lines="full" class="step-item" [class.has-error]="errors[i]">
+        <ion-reorder slot="start"></ion-reorder>
+        <ion-label>
+          <h4>{{ i + 1 }}. {{ step.kind }}</h4>
+
+          <div class="params" *ngIf="isDistance(step.kind)">
+            <ion-input type="number" [(ngModel)]="asDistance(step).distance" placeholder="cm"
+                      min="20" max="500" (ionInput)="revalidate()"></ion-input>
+            <span class="unit">cm</span>
+          </div>
+
+          <div class="params" *ngIf="isDegrees(step.kind)">
+            <ion-input type="number" [(ngModel)]="asDegrees(step).degrees" placeholder="°"
+                      min="1" max="360" (ionInput)="revalidate()"></ion-input>
+            <span class="unit">°</span>
+          </div>
+
+          <div class="params" *ngIf="step.kind === 'flip'">
+            <ion-select [(ngModel)]="asFlip(step).dir" (ionChange)="revalidate()" interface="popover">
+              <ion-select-option value="f">Forward (f)</ion-select-option>
+              <ion-select-option value="b">Back (b)</ion-select-option>
+              <ion-select-option value="l">Left (l)</ion-select-option>
+              <ion-select-option value="r">Right (r)</ion-select-option>
+            </ion-select>
+          </div>
+
+          <div class="params grid-go" *ngIf="step.kind === 'go'">
+            <ion-input type="number" [(ngModel)]="asGo(step).x" placeholder="x" (ionInput)="revalidate()"></ion-input>
+            <ion-input type="number" [(ngModel)]="asGo(step).y" placeholder="y" (ionInput)="revalidate()"></ion-input>
+            <ion-input type="number" [(ngModel)]="asGo(step).z" placeholder="z" (ionInput)="revalidate()"></ion-input>
+            <ion-input type="number" [(ngModel)]="asGo(step).speed" placeholder="speed 10-100" (ionInput)="revalidate()"></ion-input>
+          </div>
+
+          <div class="params grid-curve" *ngIf="step.kind === 'curve'">
+            <ion-input type="number" [(ngModel)]="asCurve(step).x1" placeholder="x1"></ion-input>
+            <ion-input type="number" [(ngModel)]="asCurve(step).y1" placeholder="y1"></ion-input>
+            <ion-input type="number" [(ngModel)]="asCurve(step).z1" placeholder="z1"></ion-input>
+            <ion-input type="number" [(ngModel)]="asCurve(step).x2" placeholder="x2"></ion-input>
+            <ion-input type="number" [(ngModel)]="asCurve(step).y2" placeholder="y2"></ion-input>
+            <ion-input type="number" [(ngModel)]="asCurve(step).z2" placeholder="z2"></ion-input>
+            <ion-input type="number" [(ngModel)]="asCurve(step).speed" placeholder="speed 10-60"></ion-input>
+          </div>
+
+          <div class="params" *ngIf="step.kind === 'speed'">
+            <ion-input type="number" [(ngModel)]="asSpeed(step).value" placeholder="10-100"
+                      min="10" max="100" (ionInput)="revalidate()"></ion-input>
+          </div>
+
+          <div class="params" *ngIf="step.kind === 'wait'">
+            <ion-input type="number" [(ngModel)]="asWait(step).ms" placeholder="ms"
+                      min="1" (ionInput)="revalidate()"></ion-input>
+            <span class="unit">ms</span>
+          </div>
+
+          <p class="muted" *ngIf="isParamless(step.kind)">— bez parametrów —</p>
+          <p class="err" *ngIf="errors[i]">{{ errors[i] }}</p>
+        </ion-label>
+      </ion-item>
+      <ion-item-options side="end">
+        <ion-item-option color="danger" (click)="removeStep(i)">Usuń</ion-item-option>
+      </ion-item-options>
+    </ion-item-sliding>
+  </ion-reorder-group>
+
+  <h3 class="section-title">Dodaj krok</h3>
+  <div class="kind-grid">
+    <ion-button *ngFor="let k of stepKinds" size="small" fill="outline" (click)="addStep(k)">{{ k }}</ion-button>
+  </div>
+</ion-content>

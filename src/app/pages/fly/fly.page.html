@@ -1,0 +1,157 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="dark">
+    <ion-buttons slot="end">
+      <ion-button routerLink="/settings">
+        <ion-icon slot="icon-only" name="settings-outline"></ion-icon>
+      </ion-button>
+      <ion-button routerLink="/missions">
+        <ion-icon slot="icon-only" name="list-outline"></ion-icon>
+      </ion-button>
+      <ion-button [color]="videoStreaming ? 'primary' : 'medium'" (click)="toggleVideo()" [disabled]="busy || !connected">
+        <ion-icon slot="icon-only" [name]="videoStreaming ? 'videocam' : 'videocam-outline'"></ion-icon>
+      </ion-button>
+      <ion-button [color]="connected ? 'success' : 'medium'" (click)="toggleConnect()" [disabled]="busy">
+        <ion-icon slot="icon-only" [name]="connected ? 'wifi' : 'wifi-outline'"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="fly-content">
+  <section class="video-wrapper">
+    <canvas #videoCanvas class="video-canvas"></canvas>
+    <div class="video-overlay">
+      <span class="fps-badge" *ngIf="videoStreaming">{{ fps }} FPS</span>
+      <span class="status-pill" [class.up]="connected" [class.down]="!connected">
+        {{ connection.status | uppercase }}
+      </span>
+    </div>
+    <div class="video-placeholder" *ngIf="!videoStreaming">
+      <p>{{ connected ? 'Naciśnij ikonę kamery aby rozpocząć transmisję' : 'Brak połączenia z dronem' }}</p>
+    </div>
+  </section>
+
+  <section class="diag" *ngIf="connection.reason || recentLogs.length > 0">
+    <div class="conn-reason" *ngIf="connection.reason">
+      <strong>Powód:</strong> {{ connection.reason }}
+    </div>
+    <details *ngIf="recentLogs.length > 0">
+      <summary>Log diagnostyczny ({{ recentLogs.length }})</summary>
+      <ul class="log-list">
+        <li *ngFor="let l of recentLogs" [class.warn]="l.level === 'warn'" [class.err]="l.level === 'error'">
+          [{{ l.level }}] {{ l.msg }}
+        </li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="controls">
+    <div class="row">
+      <ion-button expand="block" color="success" [disabled]="!connected" (click)="takeoff()">Takeoff</ion-button>
+      <ion-button expand="block" color="warning" [disabled]="!connected" (click)="land()">Land</ion-button>
+      <ion-button expand="block" color="danger" [disabled]="!connected" (click)="emergency()">EMERGENCY</ion-button>
+    </div>
+
+    <div class="cross-pad">
+      <span></span>
+      <ion-button [disabled]="!connected" (click)="forward()">▲</ion-button>
+      <span></span>
+      <ion-button [disabled]="!connected" (click)="left()">◀</ion-button>
+      <span class="cross-center"></span>
+      <ion-button [disabled]="!connected" (click)="right()">▶</ion-button>
+      <span></span>
+      <ion-button [disabled]="!connected" (click)="back()">▼</ion-button>
+      <span></span>
+    </div>
+
+    <div class="side-pads">
+      <div class="altitude-pad">
+        <span class="pad-label">Wysokość</span>
+        <ion-button [disabled]="!connected" (click)="up()">⬆ Up</ion-button>
+        <ion-button [disabled]="!connected" (click)="down()">⬇ Down</ion-button>
+      </div>
+
+      <div class="rotate-pad">
+        <span class="pad-label">Obrót</span>
+        <ion-button [disabled]="!connected" (click)="ccw()">↺ CCW</ion-button>
+        <ion-button [disabled]="!connected" (click)="cw()">↻ CW</ion-button>
+      </div>
+    </div>
+
+    <div class="row inputs-row">
+      <ion-item>
+        <ion-label position="stacked">Dystans (cm)</ion-label>
+        <ion-input type="number" [(ngModel)]="forwardCm" min="20" max="500"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Up/Down (cm)</ion-label>
+        <ion-input type="number" [(ngModel)]="upDownCm" min="20" max="500"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Obrót (°)</ion-label>
+        <ion-input type="number" [(ngModel)]="rotateDeg" min="1" max="360"></ion-input>
+      </ion-item>
+    </div>
+  </section>
+
+  <section class="mission-runner">
+    <h3>Misja</h3>
+    <div class="row">
+      <ion-item lines="none" class="mission-select">
+        <ion-label position="stacked">Wybierz misję</ion-label>
+        <ion-select [(ngModel)]="selectedMissionId" placeholder="—" interface="popover" [disabled]="runnerActive">
+          <ion-select-option *ngFor="let m of missions" [value]="m.id">
+            {{ m.name }} ({{ m.steps.length }} kroków)
+          </ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-button color="primary" [disabled]="!connected || !selectedMissionId || runnerActive" (click)="runSelectedMission()">
+        Start
+      </ion-button>
+      <ion-button color="warning" [disabled]="!runnerActive" (click)="cancelMission()">
+        Cancel
+      </ion-button>
+    </div>
+    <div class="run-status" *ngIf="runnerProgress.status !== 'idle'">
+      <ion-progress-bar
+        [value]="runnerProgress.totalSteps ? runnerProgress.currentStep / runnerProgress.totalSteps : 0"
+        [color]="runnerProgress.status === 'error' ? 'danger' : (runnerProgress.status === 'aborted' ? 'warning' : 'primary')">
+      </ion-progress-bar>
+      <p>
+        {{ runnerProgress.currentStep }}/{{ runnerProgress.totalSteps }} —
+        <strong>{{ runnerProgress.status }}</strong>
+        <span *ngIf="runnerProgress.message"> · {{ runnerProgress.message }}</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="log">
+    <h3>Log komend</h3>
+    <ion-list>
+      <ion-item *ngFor="let h of history">
+        <ion-label>
+          <h4>{{ h.cmd }}</h4>
+          <p *ngIf="h.response">→ {{ h.response }} ({{ h.rttMs }}ms)</p>
+          <p *ngIf="h.error" class="err">✗ {{ h.error }}</p>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+  </section>
+
+  <section class="hud">
+    <h3>Telemetria</h3>
+    <div class="hud-stats" *ngIf="state; else nostate">
+      <div><label>BAT</label><span>{{ state.bat }}%</span></div>
+      <div><label>H</label><span>{{ state.h }} cm</span></div>
+      <div><label>TOF</label><span>{{ state.tof }} cm</span></div>
+      <div><label>YAW</label><span>{{ state.yaw }}°</span></div>
+      <div><label>PITCH</label><span>{{ state.pitch }}°</span></div>
+      <div><label>ROLL</label><span>{{ state.roll }}°</span></div>
+      <div><label>TEMP</label><span>{{ state.templ }}–{{ state.temph }}°C</span></div>
+      <div><label>BARO</label><span>{{ state.baro | number:'1.2-2' }} m</span></div>
+    </div>
+    <ng-template #nostate>
+      <p class="muted">Brak telemetrii.</p>
+    </ng-template>
+  </section>
+</ion-content>
